@@ -3,13 +3,7 @@
 #
 # parity INPUT ARGS...      — yup-cut reading stdin must produce byte-identical
 #                             output to GNU `cut` reading the same stdin.
-# assert WANT INPUT ARGS... — yup-cut must produce WANT exactly, used for the
-#                             one documented divergence: an open-ended "-f N-"
-#                             field range, which yup-cut rejects (the command
-#                             package's field API selects by explicit position
-#                             and cannot express an unbounded upper end).
-#                             See cmd-cut COMPATIBILITY.md.
-set -eu
+set -o errexit -o nounset
 
 fails=0
 
@@ -22,19 +16,6 @@ parity() {
     printf 'ok    parity  cut %s\n' "$*"
   else
     printf 'FAIL  parity  cut %s\n        gnu:  %s\n        ours: %s\n' "$*" "$gnu" "$ours"
-    fails=$((fails + 1))
-  fi
-}
-
-assert() {
-  want=$1
-  in=$2
-  shift 2
-  got=$(printf '%s' "$in" | yup-cut "$@" 2>/dev/null || true)
-  if [ "$got" = "$want" ]; then
-    printf 'ok    assert  cut %s\n' "$*"
-  else
-    printf 'FAIL  assert  cut %s\n        want: %s\n        got:  %s\n' "$*" "$want" "$got"
     fails=$((fails + 1))
   fi
 }
@@ -84,9 +65,8 @@ else
   fails=$((fails + 1))
 fi
 
-# Documented divergence: open-ended "-f N-" is rejected (empty stdout, exit 1),
-# whereas GNU prints field N through the end of each line.
-assert '' "$fields" -d : -f 2-
+# An open range (-f N-) goes to the end of the line.
+parity "$fields" -d : -f 2-
 
 if [ "$fails" -ne 0 ]; then
   printf '\n%s check(s) failed\n' "$fails"
